@@ -47,4 +47,6 @@ Want a look first? Turn on "Mode démo" in any key's settings.
 - This is an early version, tested mainly with a simulated game.
 - Your truck data stays on your PC. No account, no tracking.
 
+Source code and bug reports: https://github.com/Forleyy/TRUCKDECK
+
 TruckDeck is a fan project, not affiliated with SCS Software, Elgato or HaulMP.
