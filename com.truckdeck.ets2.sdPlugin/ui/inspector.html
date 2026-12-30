@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>TruckDeck</title>
+<style>
+	body { margin: 0; padding: 10px 14px 24px; background: #2d2d2d; color: #d8d8d8; font: 12px/1.4 "Segoe UI", system-ui, sans-serif; }
+	.row { display: grid; grid-template-columns: 104px 1fr; gap: 10px; align-items: center; margin: 0 0 9px; }
+	.row > label:first-child, .row > span:first-child { text-align: right; color: #b4b4b4; }
+	.row.top { align-items: start; } .row.top > :first-child { padding-top: 5px; }
+	select, input[type=text], input[type=number], button { box-sizing: border-box; width: 100%; min-height: 28px; padding: 3px 7px; border: 1px solid #4a4a4a; border-radius: 4px; background: #3a3a3a; color: #f0f0f0; font: inherit; }
+	button { cursor: pointer; } button:hover { background: #474747; } button.main { background: #1677b8; border-color: #1677b8; font-weight: 600; } button.main:hover { background: #1c89d2; }
+	:focus-visible { outline: 2px solid #28b4ff; outline-offset: 1px; }
+	.check { display: flex; gap: 7px; align-items: center; min-height: 24px; } .check input { margin: 0; accent-color: #28b4ff; }
+	h2 { margin: 18px 0 10px; padding-top: 12px; border-top: 1px solid #444; font-size: 12px; font-weight: 600; color: #f0f0f0; }
+	.item { display: grid; grid-template-columns: 1fr 28px 28px; gap: 4px; margin-bottom: 4px; } .item button { padding: 0; }
+	.colors { display: flex; flex-wrap: wrap; gap: 6px; } .colors button { width: 24px; min-height: 24px; padding: 0; border: 2px solid transparent; } .colors button[aria-pressed=true] { border-color: #fff; }
+	.colors .auto { width: auto; padding: 0 8px; background: #3a3a3a; }
+	.note { color: #a8a8a8; margin: 0 0 9px; } .error { color: #ff8a80; } .game { margin: 0 0 6px; } .ok { color: #6fdc8c; } .todo { color: #ffc34d; }
+	.buttons { display: flex; gap: 6px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="action"></div>
+<h2>Liaison avec le jeu</h2>
+<div id="games"><p class="note">Recherche des jeux…</p></div>
+<h2>Réglages communs</h2>
+<div id="globals"></div>
+<script src="catalog.js"></script>
+<script>
+	"use strict";
+	const $ = (id) => document.getElementById(id);
+	const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+	let socket, uuid, action, settings = {}, globals = {};
+	const send = (event, payload, extra = {}) => socket.send(JSON.stringify({ event, context: uuid, ...extra, ...(payload === undefined ? {} : { payload }) }));
+	const save = (patch) => { settings = { ...settings, ...patch }; send("setSettings", settings); };
+	const saveGlobal = (patch) => { globals = { ...globals, ...patch }; send("setGlobalSettings", globals); };
+	const command = (name) => send("sendToPlugin", { command: name }, { action });
+
+	let ids = 0;
+	function row(label, control, top) {
+		const target = control.matches?.("select, input") ? control : null;
+		if (target) target.id = "f" + ++ids;
+		return el("div", { className: top ? "row top" : "row" }, target ? el("label", { htmlFor: target.id, textContent: label }) : el("span", { textContent: label }), control);
+	}
+	function select(options, value, onchange) {
+		const s = el("select"), groups = new Map();
+		for (const [id, text, group] of options.map((o) => (typeof o[2] === "object" ? o.slice(0, 2) : o))) {
+			let parent = s;
+			if (group) { parent = groups.get(group); if (!parent) { parent = el("optgroup", { label: group }); groups.set(group, parent); s.append(parent); } }
+			parent.append(el("option", { value: id, textContent: text }));
+		}
+		s.value = value;
+		s.onchange = () => onchange(s.value);
+		return s;
+	}
+	function check(text, value, onchange) {
+		const box = el("input", { type: "checkbox", checked: value });
+		box.onchange = () => onchange(box.checked);
+		return el("label", { className: "check" }, box, text);
+	}
+	function input(value, placeholder, onchange) {
+		const i = el("input", { type: "text", value, placeholder });
+		i.oninput = () => onchange(i.value);
+		return i;
+	}
+	const PALETTE = ["#28b4ff", "#3ddc6e", "#ffb020", "#ff7a30", "#ff5c8a", "#a78bfa", "#f2f5f8"];
+	function colors(value, onchange) {
+		const box = el("div", { className: "colors" });
+		const free = el("input", { type: "color", value: value || PALETTE[0], title: "Autre couleur" });
+		free.style.cssText = "width:34px;height:24px;padding:0;border:0;background:none";
+		free.oninput = () => onchange(free.value);
+		const pick = (c, extra) => { const b = el("button", { type: "button", onclick: () => { onchange(c); render(); }, ...extra }); b.setAttribute("aria-pressed", String((value || "") === c)); return b; };
+		box.append(pick("", { textContent: "Auto", className: "auto" }), ...PALETTE.map((c) => { const b = pick(c, { title: c }); b.style.background = c; return b; }), free);
+		return box;
+	}
+	function metricList(value, onchange, fallback = ["speed"]) {
+		const list = value.length ? [...value] : [...fallback], box = el("div");
+		const commit = () => { onchange(list); render(); };
+		list.forEach((id, i) => box.append(el("div", { className: "item" },
+			select(CATALOG.metrics, id, (v) => { list[i] = v; commit(); }),
+			el("button", { type: "button", textContent: "↑", title: "Monter", disabled: i === 0, onclick: () => { list.splice(i - 1, 0, list.splice(i, 1)[0]); commit(); } }),
+			el("button", { type: "button", textContent: "×", title: "Retirer", disabled: list.length === 1, onclick: () => { list.splice(i, 1); commit(); } }))));
+		box.append(el("button", { type: "button", textContent: "Ajouter une valeur", onclick: () => { list.push(CATALOG.metrics.find(([id]) => !list.includes(id))?.[0] ?? "speed"); commit(); } }));
+		return box;
+	}
+	const labelSize = () => row("Taille du titre", select([["s", "Petit"], ["m", "Moyen"], ["l", "Grand"], ["none", "Masqué"]], settings.labelSize ?? "m", (v) => save({ labelSize: v })));
+	const feedback = () => row("", check("Clignoter en rouge en cas de choc", settings.feedback !== false, (v) => save({ feedback: v })));
+
+	const FORMS = {
+		control: () => [
+			row("Commande", select([["", "Choisir…"], ...CATALOG.controls], settings.control ?? "", (v) => save({ control: v }))),
+			row("Titre", input(settings.label ?? "", "Titre automatique", (v) => save({ label: v }))),
+			labelSize(), row("Couleur", colors(settings.color, (v) => save({ color: v }))), feedback(),
+		],
+		gauge: () => [
+			row("Valeurs", metricList(settings.metrics ?? [], (v) => save({ metrics: v })), true),
+			...((settings.metrics?.length ?? 0) > 1 ? [row("Défilement", select([["0", "À chaque appui"], ["3", "Toutes les 3 s"], ["5", "Toutes les 5 s"], ["10", "Toutes les 10 s"]], String(settings.every ?? 0), (v) => save({ every: Number(v) })))] : []),
+			row("Style", select([["arc", "Classique"], ["ring", "Anneau"], ["bars", "Barres"], ["digital", "Chiffres seuls"], ["neon", "Néon"], ["solid", "Fond plein"]], settings.style ?? "arc", (v) => save({ style: v }))),
+			row("Couleur", colors(settings.color, (v) => save({ color: v }))),
+			row("Titre", input(settings.label ?? "", "Titre automatique", (v) => save({ label: v }))), labelSize(),
+			row("Durées", select([["", "En temps du jeu"], ["1", "En temps réel"]], settings.real ? "1" : "", (v) => save({ real: !!v }))), feedback(),
+		],
+		map: () => [el("p", { className: "note", textContent: "Pose cette action sur plusieurs touches voisines : elles forment une seule carte. Touches du haut : zoom avant. Touches du bas : zoom arrière." })],
+		dial: () => {
+			const hints = CATALOG.dials.find(([id]) => id === (settings.dial ?? "cruise"))[2];
+			return [
+				row("Fonction", select(CATALOG.dials, settings.dial ?? "cruise", (v) => { save({ dial: v }); render(); })),
+				...(settings.dial === "gauges" ? [row("Valeurs", metricList(settings.metrics ?? [], (v) => save({ metrics: v }), CATALOG.defaultGauges), true)] : []),
+				row("Tourner", el("span", { textContent: hints.rotate })), row("Appuyer", el("span", { textContent: hints.push })), row("Toucher l'écran", el("span", { textContent: hints.touch })), feedback(),
+			];
+		},
+	};
+	const HAUL_NOTES = {
+		session: "Affiche la durée et le serveur de ta session. Hors session, un appui lance HaulMP.",
+		cb: "Reste appuyé pour parler. Le numéro affiché est le canal enregistré par HaulMP.",
+		report: "Ouvre le tchat et écrit /report. Tu complètes avec le joueur et la raison, puis Entrée.",
+		message: "Les tchats Everyone et Nearby sont en anglais uniquement. 4 secondes minimum entre deux messages.",
+	};
+	FORMS.haulmp = () => {
+		const fn = settings.fn ?? "session", shared = { ...CATALOG.haulDefaults, ...globals.haulKeys };
+		const keyRow = (role, label) => row(label, select(CATALOG.haulKeys.map((k) => [k, k]), shared[role], (v) => saveGlobal({ haulKeys: { ...globals.haulKeys, [role]: v } })));
+		const note = HAUL_NOTES[fn];
+		return [
+			row("Fonction", select(CATALOG.haulmp, fn, (v) => { save({ fn: v }); render(); })),
+			...(fn === "message" ? [row("Message", input(settings.text ?? "", "Thanks!", (v) => save({ text: v.slice(0, 120) }))), row("", check("Envoyer directement", settings.send !== false, (v) => save({ send: v })))] : []),
+			row("Titre", input(settings.label ?? "", "Titre automatique", (v) => save({ label: v }))), labelSize(), row("Couleur", colors(settings.color, (v) => save({ color: v }))),
+			...(note ? [el("p", { className: "note", textContent: note })] : []),
+			el("h2", { textContent: "Touches de HaulMP" }),
+			keyRow("tablet", "Tablette"), keyRow("cb", "Radio CB"), keyRow("chat", "Tchat"),
+			el("p", { className: "note", textContent: "Mets ici les mêmes touches que dans HaulMP. Elles ne sont envoyées que si le jeu est au premier plan." }),
+		];
+	};
+	function render() {
+		$("action").replaceChildren(...FORMS[action.split(".").pop()]());
+		$("globals").replaceChildren(
+			row("Unités", select([["auto", "Selon le jeu"], ["metric", "km, litres, °C"], ["imperial", "miles, gallons, °F"]], globals.units ?? "auto", (v) => saveGlobal({ units: v }))),
+			row("Horloge", select([["24", "24 heures"], ["12", "12 heures"]], globals.clock ?? "24", (v) => saveGlobal({ clock: v }))),
+			row("", check("Afficher le profil TruckDeck au lancement du jeu", globals.autoSwitch !== false, (v) => saveGlobal({ autoSwitch: v }))),
+			row("", check("Tenir compte de l'espace entre les touches (carte)", globals.gap !== false, (v) => saveGlobal({ gap: v }))),
+			row("", check("Mode démo quand le jeu est fermé", !!globals.demo, (v) => saveGlobal({ demo: v }))));
+	}
+	const STATES = { ok: ["ok", "installé"], missing: ["todo", "à installer"], outdated: ["todo", "mise à jour nécessaire"] };
+	function games(s) {
+		const box = $("games");
+		box.replaceChildren();
+		if (!s.games.length) box.append(el("p", { className: "note", textContent: "Aucun jeu trouvé dans Steam." }));
+		for (const g of s.games) box.append(el("p", { className: "game" }, g.name + " : ", el("span", { className: STATES[g.state][0], textContent: STATES[g.state][1] })));
+		if (s.connected) box.append(el("p", { className: "game" }, "Jeu en cours : ", el("span", { className: s.controls ? "ok" : "todo", textContent: s.controls ? "connecté" : "connecté, commandes indisponibles" })));
+		if (s.error) box.append(el("p", { className: "error", textContent: s.error }));
+		const todo = s.games.some((g) => g.state !== "ok"), some = s.games.some((g) => g.state !== "missing");
+		if (todo) box.append(el("p", { className: "note", textContent: "Ferme le jeu avant d'installer. Au premier lancement, accepte les fonctions avancées du SDK." }));
+		const buttons = el("div", { className: "buttons" });
+		if (todo) buttons.append(el("button", { type: "button", className: "main", textContent: "Installer dans le jeu", onclick: () => command("install") }));
+		if (some) buttons.append(el("button", { type: "button", textContent: "Retirer du jeu", onclick: () => command("uninstall") }));
+		box.append(buttons);
+	}
+	window.connectElgatoStreamDeckSocket = (port, id, register, _info, actionInfo) => {
+		const info = JSON.parse(actionInfo);
+		uuid = id; action = info.action; settings = info.payload.settings ?? {};
+		socket = new WebSocket("ws://127.0.0.1:" + port);
+		socket.onopen = () => {
+			socket.send(JSON.stringify({ event: register, uuid }));
+			send("getGlobalSettings");
+			command("status");
+			render();
+		};
+		socket.onmessage = (m) => {
+			const e = JSON.parse(m.data);
+			if (e.event === "didReceiveGlobalSettings") { globals = e.payload.settings ?? {}; render(); }
+			if (e.event === "didReceiveSettings") { settings = e.payload.settings ?? {}; render(); }
+			if (e.event === "sendToPropertyInspector" && e.payload?.type === "status") games(e.payload);
+		};
+	};
+</script>
+</body>
+</html>

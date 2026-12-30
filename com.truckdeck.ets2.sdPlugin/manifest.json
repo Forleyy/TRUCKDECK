@@ -1,0 +1,127 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"UUID": "com.truckdeck.ets2",
+	"Name": "TruckDeck",
+	"Version": "1.2.0.0",
+	"Author": "TruckDeck",
+	"Description": "Commandes, instruments et carte GPS en direct pour Euro Truck Simulator 2 et American Truck Simulator.",
+	"Category": "TruckDeck",
+	"CategoryIcon": "imgs/category",
+	"Icon": "imgs/plugin",
+	"CodePath": "bin/plugin.js",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "windows",
+			"MinimumVersion": "10"
+		}
+	],
+	"Nodejs": {
+		"Version": "24"
+	},
+	"PropertyInspectorPath": "ui/inspector.html",
+	"ApplicationsToMonitor": {
+		"windows": [
+			"eurotrucks2.exe",
+			"amtrucks.exe"
+		]
+	},
+	"Profiles": [
+		{
+			"Name": "profiles/TruckDeck +",
+			"DeviceType": 7,
+			"AutoInstall": true,
+			"DontAutoSwitchWhenInstalled": true
+		}
+	],
+	"Actions": [
+		{
+			"UUID": "com.truckdeck.ets2.control",
+			"Name": "Commande de jeu",
+			"Icon": "imgs/control",
+			"Tooltip": "Envoie une commande au camion et affiche son état réel",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/control-key"
+				}
+			]
+		},
+		{
+			"UUID": "com.truckdeck.ets2.gauge",
+			"Name": "Instrument",
+			"Icon": "imgs/gauge",
+			"Tooltip": "Vitesse, carburant, délais, dégâts... Plusieurs valeurs possibles sur une touche",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/gauge-key"
+				}
+			]
+		},
+		{
+			"UUID": "com.truckdeck.ets2.map",
+			"Name": "Carte GPS",
+			"Icon": "imgs/map",
+			"Tooltip": "À poser sur plusieurs touches voisines : elles forment une seule carte",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/map-key"
+				}
+			]
+		},
+		{
+			"UUID": "com.truckdeck.ets2.dial",
+			"Name": "Molette",
+			"Icon": "imgs/dial",
+			"Tooltip": "Régulateur, boîte, ralentisseur, trajet, zoom de la carte...",
+			"Controllers": [
+				"Encoder"
+			],
+			"UserTitleEnabled": false,
+			"Encoder": {
+				"layout": "layouts/canvas.json",
+				"TriggerDescription": {
+					"Rotate": "Régler",
+					"Push": "Action principale",
+					"Touch": "Action secondaire"
+				}
+			},
+			"States": [
+				{
+					"Image": "imgs/dial-key"
+				}
+			]
+		},
+		{
+			"UUID": "com.truckdeck.ets2.haulmp",
+			"Name": "HaulMP",
+			"Icon": "imgs/haulmp",
+			"Tooltip": "Tablette, radio CB, tchat, signalement et session du multijoueur HaulMP",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/haulmp-key"
+				}
+			]
+		}
+	]
+}

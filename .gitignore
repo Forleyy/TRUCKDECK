@@ -1,0 +1,14 @@
+node_modules/
+.cache/
+dist/
+native/build/
+com.truckdeck.ets2.sdPlugin/bin/
+com.truckdeck.ets2.sdPlugin/fonts/
+com.truckdeck.ets2.sdPlugin/game/
+com.truckdeck.ets2.sdPlugin/imgs/
+com.truckdeck.ets2.sdPlugin/logs/
+com.truckdeck.ets2.sdPlugin/node_modules/
+com.truckdeck.ets2.sdPlugin/profiles/
+com.truckdeck.ets2.sdPlugin/ui/catalog.js
+# extrait des fichiers du jeu : ne pas republier
+com.truckdeck.ets2.sdPlugin/data/

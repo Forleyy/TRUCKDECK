@@ -1,0 +1,28 @@
+{
+  "name": "ets2-streamdeck",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Stream Deck + plugin for Euro Truck Simulator 2 / American Truck Simulator",
+  "license": "MIT",
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.9",
+    "@mdi/js": "^7.4.47",
+    "@resvg/resvg-js": "^2.6.2"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.10.8",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
+  },
+  "scripts": {
+    "native": "native\\build.bat",
+    "build": "tsc -p . && node scripts/build.mjs",
+    "map": "node scripts/map.mjs",
+    "pack": "npm run build && node scripts/pack.mjs",
+    "test": "node test/keys.mjs && node test/drm.mjs && node test/e2e.mjs 0 && node test/e2e.mjs 1 && node test/e2e.mjs 6",
+    "pack:perso": "npm run build && node scripts/pack.mjs --with-map"
+  }
+}
